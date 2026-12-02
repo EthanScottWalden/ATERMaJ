@@ -292,12 +292,12 @@ class AtermajEnv(BalatroGymnasiumEnv):
         else:
             self._action_table = []
 
-        if not (terminated or truncated) and not self._action_table:
-            print("EMPTY ACTION TABLE")
-            print("  last action:", factored)
-            print("  raw bot state:", self._inner._adapter._last_response.get("state"))
-            print("  mapped phase:", info.get("raw_state", {}).get("phase"))
-            print("  type_mask:", game_mask.type_mask)
+        # if not (terminated or truncated) and not self._action_table:
+        #     print("EMPTY ACTION TABLE")
+        #     print("  last action:", factored)
+        #     print("  raw bot state:", self._inner._adapter._last_response.get("state"))
+        #     print("  mapped phase:", info.get("raw_state", {}).get("phase"))
+        #     print("  type_mask:", game_mask.type_mask)
 
         obs = self._build_obs(game_obs)
         step_info: dict[str, Any] = {"action_mask": self.action_masks()}
@@ -330,9 +330,6 @@ class AtermajEnv(BalatroGymnasiumEnv):
         kwargs: dict[str, Any] = {}
         if seed is not None:
             kwargs["seed"] = str(seed)
-
-        if getattr(self._inner._adapter, "_backend", None) and isinstance(self._inner._adapter._backend, LiveBackend):
-            self._inner._adapter._backend.handle("menu", None)
 
         game_obs, game_mask, info = self._inner.reset(**kwargs)
         self._prev_ante = self._inner.episode_ante

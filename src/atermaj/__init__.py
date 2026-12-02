@@ -10,6 +10,8 @@ def main() -> None:
     ATERLOG = Aterlog()
 
     ALREADY_RESET_STEPS = False
+
+    #  HEEEEY!!! DONT FORGET TO TEST THIS AGAINST THE LIVE GAME EVENTUALLY!!! 
     
     # env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=1_000_000)
     for _ in range(CHUNKS):

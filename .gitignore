@@ -8,3 +8,5 @@ wheels/
 
 # Virtual environments
 .venv
+# Personal notes
+LIVE_WORKTREE.md
