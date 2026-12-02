@@ -5,6 +5,8 @@ from collections.abc import Callable
 from typing import Any
 from itertools import combinations
 
+import gymnasium
+from jackdaw.bridge import LiveBackend
 from jackdaw.env.action_space import ActionType, FactoredAction, get_consumable_target_info
 from jackdaw.env import BalatroGymnasiumEnv
 from jackdaw.env.balatro_spec import balatro_game_spec
@@ -290,6 +292,13 @@ class AtermajEnv(BalatroGymnasiumEnv):
         else:
             self._action_table = []
 
+        if not (terminated or truncated) and not self._action_table:
+            print("EMPTY ACTION TABLE")
+            print("  last action:", factored)
+            print("  raw bot state:", self._inner._adapter._last_response.get("state"))
+            print("  mapped phase:", info.get("raw_state", {}).get("phase"))
+            print("  type_mask:", game_mask.type_mask)
+
         obs = self._build_obs(game_obs)
         step_info: dict[str, Any] = {"action_mask": self.action_masks()}
         if terminated or truncated:
@@ -313,13 +322,17 @@ class AtermajEnv(BalatroGymnasiumEnv):
         seed: int | None = None,
         options: dict[str, Any] | None = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
-        super().reset(seed=seed)
+        # super().reset(seed=seed)
+        gymnasium.Env.reset(self, seed=seed)
         if seed is not None:
             self._rng = np.random.default_rng(seed)
 
         kwargs: dict[str, Any] = {}
         if seed is not None:
             kwargs["seed"] = str(seed)
+
+        if getattr(self._inner._adapter, "_backend", None) and isinstance(self._inner._adapter._backend, LiveBackend):
+            self._inner._adapter._backend.handle("menu", None)
 
         game_obs, game_mask, info = self._inner.reset(**kwargs)
         self._prev_ante = self._inner.episode_ante
