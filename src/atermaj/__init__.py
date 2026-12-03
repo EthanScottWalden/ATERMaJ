@@ -1,3 +1,6 @@
+from jackdaw.bridge import LiveBackend
+
+
 def main() -> None:
     from sb3_contrib import MaskablePPO
     from jackdaw.env import DirectAdapter
@@ -5,7 +8,7 @@ def main() -> None:
     from atermaj.aterlog import Aterlog
     from jackdaw.env import BalatroGymnasiumEnv
 
-    MODEL_NAME = "ATERMaJ_PRIME"
+    MODEL_NAME = "ATERMaJ_LIVE"
     CHUNKS = 5
     ATERLOG = Aterlog()
 
@@ -13,7 +16,8 @@ def main() -> None:
 
     #  HEEEEY!!! DONT FORGET TO TEST THIS AGAINST THE LIVE GAME EVENTUALLY!!! 
     
-    # env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=1_000_000)
+    # LOCAL TRAINING
+    env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=1_000_000)
     for _ in range(CHUNKS):
         env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=2_000_000)
         
@@ -27,3 +31,12 @@ def main() -> None:
         finally:
             env.close()
             
+    # LIVE DEMO
+    # env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=2_000_000, live_backend=LiveBackend("127.0.0.1", 12346))
+    # model = MaskablePPO.load(path=f"models/{MODEL_NAME}.zip", env=env)
+    # obs, _ = env.reset()
+    # while True:
+    #     action, _ = model.predict(obs, action_masks=env.action_masks(), deterministic=True)
+    #     obs, reward, terminated, truncated, info = env.step(action)
+    #     if terminated or truncated:
+    #         obs, _ = env.reset()

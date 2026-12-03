@@ -6,14 +6,16 @@ from typing import Any
 from itertools import combinations
 
 import gymnasium
-from jackdaw.bridge import LiveBackend
-from jackdaw.env.action_space import ActionType, FactoredAction, get_consumable_target_info
+from jackdaw.bridge import LiveBackend, action_to_rpc
+from jackdaw.env.action_space import ActionType, FactoredAction, get_consumable_target_info, factored_to_engine_action
 from jackdaw.env import BalatroGymnasiumEnv
 from jackdaw.env.balatro_spec import balatro_game_spec
 from jackdaw.env.game_interface import Action, GameAdapter
 from jackdaw.env.game_spec import GameActionMask, GameObservation, GameSpec
 from jackdaw.env.observation import encode_observation
 from jackdaw.engine.card import Card
+from jackdaw.engine.actions import GamePhase
+from jackdaw.bridge.backend import DECK_FROM_BOT, STAKE_FROM_BOT
 # from jackdaw.engine.blind import Blind
 
 import numpy as np
@@ -45,6 +47,9 @@ _CARD_ONLY_TYPES: frozenset[int] = frozenset(
     if at.needs_card_select and not at.needs_entity_target
 )
 
+_BOT_FROM_DECK = {v: k for k, v in DECK_FROM_BOT.items()}
+_BOT_FROM_STAKE = {v: k for k, v in STAKE_FROM_BOT.items()}
+
 def _subsample(items: list[Any], budget: int, rng: np.random.Generator) -> list[Any]:
     """Return *items* if within budget, else a random subsample."""
     if len(items) <= budget:
@@ -75,11 +80,13 @@ class AtermajEnv(BalatroGymnasiumEnv):
             max_steps: int = 10_000,
             seed_prefix: str = "TRAIN",
             reward_shaping: bool = False,
+            live_backend: LiveBackend | None = None
         ) -> None:
         self._prev_consumables: list = list()
         self._prev_pack_cards: list = list()
         self._rounds_spent_with_joker: dict[str, int] = dict()
         self._consumable_usages: dict[str, int] = dict()
+        self._live_backend = live_backend
 
         # session variables are never reset, and describe the whole training session.
         # self._session_max_ante: int = 1
@@ -111,10 +118,10 @@ class AtermajEnv(BalatroGymnasiumEnv):
             action_punishment_dict: dict[ActionType, float] = {
                 ActionType.SortHandRank: -0.2,
                 ActionType.SortHandSuit: -0.2,
-                ActionType.SwapHandLeft: -0.01,
-                ActionType.SwapHandRight: -0.01,
-                ActionType.SwapJokersLeft: -0.01,
-                ActionType.SwapJokersRight: -0.01
+                ActionType.SwapHandLeft: -0.1,
+                ActionType.SwapHandRight: -0.1,
+                ActionType.SwapJokersLeft: -0.02,
+                ActionType.SwapJokersRight: -0.02
             }
             reward = action_punishment_dict[factored.action_type]
         else:
@@ -224,7 +231,7 @@ class AtermajEnv(BalatroGymnasiumEnv):
 
             # --- Entity-only ---
             elif t in _ENTITY_ONLY_TYPES:
-                if t in mask.entity_masks:
+                if t in mask.entity_masks and (self._live_backend is None or not t in (ActionType.SellConsumable, ActionType.SellJoker) or gs.get("phase") in (GamePhase.SELECTING_HAND, GamePhase.SHOP)): # balatrobot can't sell consumables or jokers outside of round or shop.
                     legal = np.nonzero(mask.entity_masks[t])[0]
                     for idx in legal:
                         actions.append(FactoredAction(action_type=t, entity_target=int(idx)))
@@ -242,7 +249,7 @@ class AtermajEnv(BalatroGymnasiumEnv):
                     actions.append(FactoredAction(action_type=t, card_target=combo))
 
             # --- UseConsumable (entity + optional cards) ---
-            elif t == ActionType.UseConsumable:
+            elif t == ActionType.UseConsumable and (self._live_backend is None or gs.get("phase") in (GamePhase.SELECTING_HAND, GamePhase.SHOP)): # balatrobot can't use consumables outside of round or shop.
                 if t in mask.entity_masks:
                     legal_entities = np.nonzero(mask.entity_masks[t])[0]
                     raw_consumables = info.get("raw_state", {}).get("consumables", [])
@@ -281,7 +288,17 @@ class AtermajEnv(BalatroGymnasiumEnv):
 
     def step(self, action: int) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         factored = self._action_table[action]
-        game_obs, terminated, truncated, game_mask, info = self._inner.step(factored)
+
+        if self._live_backend is not None:
+            rs = self._inner._adapter.raw_state
+            engine_action = factored_to_engine_action(factored, rs)
+            rpc = action_to_rpc(engine_action, rs)
+
+            game_obs, terminated, truncated, game_mask, info = self._inner.step(factored)
+
+            self._live_backend.handle(rpc["method"], rpc["params"])
+        else:
+            game_obs, terminated, truncated, game_mask, info = self._inner.step(factored)
 
         reward = self._compute_reward(info, terminated, truncated, factored)
         self._update_trackers(info, factored)
@@ -343,4 +360,11 @@ class AtermajEnv(BalatroGymnasiumEnv):
         self._consumable_usages: dict[str, int] = dict()
         self._action_table = self._enumerate_actions(game_mask, info)
         obs = self._build_obs(game_obs)
+
+        if self._live_backend is not None:
+            rs = self._inner._adapter.raw_state
+
+            self._live_backend.handle("menu", None)
+            self._live_backend.handle("start", {"deck": _BOT_FROM_DECK[(rs["selected_back_key"])], "stake": _BOT_FROM_STAKE[(rs["stake"])], "seed": rs["rng"].seed_str})
+
         return obs, {"action_mask": self.action_masks()}
