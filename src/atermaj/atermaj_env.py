@@ -307,18 +307,14 @@ class AtermajEnv(BalatroGymnasiumEnv):
         if not (terminated or truncated):
             self._action_table = self._enumerate_actions(game_mask, info)
 
-            if not self._action_table: # no legal moves, assume loss (i.e. out of cards)
+             # no legal moves, assume loss (i.e. out of cards). do note that there could be a situation on black stake+ during a round
+             # where there are no legal playable hands but there are eternal jokers that can't be sold and can only be endlessly swapped.
+             # this edge case is not handled here and will not come up unless we do black stake or higher.
+            if not self._action_table:
                 terminated = True
                 reward += -0.2
         else:
             self._action_table = []
-
-        # if not (terminated or truncated) and not self._action_table:
-        #     print("EMPTY ACTION TABLE")
-        #     print("  last action:", factored)
-        #     print("  raw bot state:", self._inner._adapter._last_response.get("state"))
-        #     print("  mapped phase:", info.get("raw_state", {}).get("phase"))
-        #     print("  type_mask:", game_mask.type_mask)
 
         obs = self._build_obs(game_obs)
         step_info: dict[str, Any] = {"action_mask": self.action_masks()}
