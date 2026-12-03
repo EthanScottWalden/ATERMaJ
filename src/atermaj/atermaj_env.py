@@ -306,6 +306,10 @@ class AtermajEnv(BalatroGymnasiumEnv):
         # Rebuild action table for next step
         if not (terminated or truncated):
             self._action_table = self._enumerate_actions(game_mask, info)
+
+            if not self._action_table: # no legal moves, assume loss (i.e. out of cards)
+                terminated = True
+                reward += -0.2
         else:
             self._action_table = []
 
