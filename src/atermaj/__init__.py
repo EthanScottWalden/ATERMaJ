@@ -8,13 +8,11 @@ def main() -> None:
     from atermaj.aterlog import Aterlog
     from jackdaw.env import BalatroGymnasiumEnv
 
-    MODEL_NAME = "ATERMaJ_LIVE"
+    MODEL_NAME = "ATERMaJ_PRIME"
     CHUNKS = 5
     ATERLOG = Aterlog()
 
     ALREADY_RESET_STEPS = False
-
-    #  HEEEEY!!! DONT FORGET TO TEST THIS AGAINST THE LIVE GAME EVENTUALLY!!! 
     
     # LOCAL TRAINING
     env = AtermajEnv(adapter_factory=DirectAdapter, reward_shaping=True, back_keys=["b_blue"], max_steps=1_000_000)
