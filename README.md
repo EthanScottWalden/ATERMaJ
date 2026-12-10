@@ -1,3 +1,5 @@
+**EXTREMELY IMPORTANT; PROGRAM WON'T WORK AS EXPECTED IF YOU DON'T FOLLOW INSTRUCTIONS**
+
 # General prereqs
 
 Download Python 3.13 or higher and the uv package manager (`pip install uv`) if you don't have them already, and run `uv sync` with the project folder open to install project dependencies in a virtual environment. 
