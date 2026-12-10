@@ -1,5 +1,3 @@
-If you're reading this from Canvas, I was asked not to provide the models in this submission, although I left the TensorBoard logs. If you'd like to have the models, please download them from the public repository: https://github.com/EthanScottWalden/atermaj
-
 # General prereqs
 
 Download Python 3.13 or higher and the uv package manager (`pip install uv`) if you don't have them already, and run `uv sync` with the project folder open to install project dependencies in a virtual environment. 
